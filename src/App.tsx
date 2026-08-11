@@ -277,9 +277,10 @@ function Hero() {
               maxWidth: 620,
             }}
           >
-            I design systems, build SaaS products, and write frontend code,
-            turning scattered requirements into structured, purposeful screens
-            that ship.
+            I design and build apps for early-stage startups and big companies
+            alike. I take care of everything from foundational design systems
+            and the overall user experience, to writing the code that brings it
+            all to life.
           </motion.p>
 
           <motion.div
