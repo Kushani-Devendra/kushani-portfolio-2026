@@ -72,6 +72,14 @@ const MenuButton = ({
   </button>
 );
 
+function handleHireMeClick(e: React.MouseEvent<HTMLAnchorElement>) {
+  const element = document.getElementById("hire-me");
+  if (element) {
+    e.preventDefault();
+    element.scrollIntoView({ behavior: "smooth" });
+  }
+}
+
 // Animated Full-Screen Overlay for Mobile
 function MobileMenu({
   isOpen,
@@ -140,7 +148,10 @@ function MobileMenu({
           })}
           <Link
             to={isHomeRoute ? "#hire-me" : "/#hire-me"}
-            onClick={closeMenu}
+            onClick={(e) => {
+              closeMenu();
+              handleHireMeClick(e);
+            }}
             className="nav-cta"
             style={{ marginTop: 24, fontSize: 18, padding: "14px 36px" }}
           >
@@ -232,6 +243,7 @@ export function PageNav() {
             })}
             <Link
               to={isHomeRoute ? "#hire-me" : "/#hire-me"}
+              onClick={handleHireMeClick}
               className="nav-cta"
             >
               Hire me
@@ -335,6 +347,7 @@ export function HeroNav() {
             })}
             <Link
               to={isHomeRoute ? "#hire-me" : "/#hire-me"}
+              onClick={handleHireMeClick}
               className="nav-cta"
             >
               Hire me

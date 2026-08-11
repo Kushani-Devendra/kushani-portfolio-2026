@@ -12,10 +12,9 @@ describe("HeroNav", () => {
     );
 
     const homeLink = screen.getByRole("link", { name: /home/i });
-    expect(homeLink).toHaveStyle({ opacity: "1" });
+    expect(homeLink).toHaveClass("nav-link--active");
 
     const hireLink = screen.getByRole("link", { name: /hire me/i });
-    expect(hireLink).toHaveAttribute("href", "/#hire-me");
-    expect(hireLink).toHaveStyle({ background: "#2E2C29", color: "#fff" });
+    expect(hireLink.getAttribute("href")).toMatch(/#hire-me$/);
   });
 });

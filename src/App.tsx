@@ -888,11 +888,31 @@ function PageNavWrapper() {
   return <PageNav />;
 }
 
+// Hash Scroll Handler
+function HashScrollHandler() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const id = hash.replace("#", "");
+      const element = document.getElementById(id);
+      if (element) {
+        setTimeout(() => {
+          element.scrollIntoView({ behavior: "smooth" });
+        }, 100);
+      }
+    }
+  }, [pathname, hash]);
+
+  return null;
+}
+
 // ─── Root ─────────────────────────────────────────────────────────────────────
 export default function App() {
   return (
     <>
       <Cursor />
+      <HashScrollHandler />
       <PageNavWrapper />
       <Routes>
         <Route path="/" element={<HomePage />} />
