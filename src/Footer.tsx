@@ -13,9 +13,12 @@ const fadeUp: Variants = {
 };
 
 const socialLinks = [
-  { label: "LinkedIn", href: "https://www.linkedin.com/in/kushani-devendra/" },
-  { label: "Dribbble", href: "https://dribbble.com/kushanidevendra" },
-  { label: "GitHub", href: "https://github.com/kushanidevendra" },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/kushani-sasiprabha-a318ba203",
+  },
+  { label: "Dribbble", href: "https://dribbble.com/Kushani_Devendra" },
+  { label: "GitHub", href: "https://github.com/Kushani-Devendra" },
 ];
 
 export default function Footer() {

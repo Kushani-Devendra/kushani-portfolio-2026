@@ -170,6 +170,7 @@ export const ALL_PROJECTS: Project[] = [
       },
     ],
   },
+  /*
   {
     id: "prestige-banking-website",
     title: "Prestige Elite Banking Website",
@@ -214,6 +215,7 @@ export const ALL_PROJECTS: Project[] = [
       },
     ],
   },
+  */
   {
     id: "neo-creative",
     title: "Neo Creative",

@@ -31,11 +31,13 @@ const experienceEntries = [
     summary:
       "I lead interface design and frontend development for enterprise banking products, focusing on everything from Figma design systems and WCAG-compliant UI to production-ready React components across trading platforms, mobile banking, and internal portals.",
     projects: [
+      /*
       {
         name: "ComBank Prestige Website",
         period: "Jul 2026 – Present",
         desc: "Rebrand the ComBank Elite website to capture high-end clients, crafting an elevated look and feel aligned with the premium brand positioning.",
       },
+      */
       {
         name: "Library Management System",
         period: "Jun 2026 – Present",
@@ -159,16 +161,17 @@ const awards = [
     type: "cert",
   },
   {
+    title: "UI Designer Bootcamp",
+    year: "2026",
+    type: "cert",
+  },
+  {
     title: "Payments Solution Award — Asian Banking & Finance Awards",
     year: "2024",
     type: "award",
     detail: "As part of the ComBank RemitPlus revamp team",
   },
-  {
-    title: "UI Designer Bootcamp",
-    year: "2024",
-    type: "cert",
-  },
+
   {
     title: "AWS Partner: Accreditation (Business) — Digital",
     year: "2022",

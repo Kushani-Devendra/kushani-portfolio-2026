@@ -8,7 +8,7 @@ describe("portfolio project data", () => {
       expect.arrayContaining([
         "kapuli-mobile-app",
         "library-management-system",
-        "prestige-banking-website",
+        // "prestige-banking-website",
         "neo-creative",
         "a-taste-of-heaven",
         "subee-clothing",
@@ -22,7 +22,7 @@ describe("portfolio project data", () => {
       [
         "kapuli-mobile-app",
         "library-management-system",
-        "prestige-banking-website",
+        // "prestige-banking-website",
         "neo-creative",
         "a-taste-of-heaven",
         "subee-clothing",
@@ -30,7 +30,7 @@ describe("portfolio project data", () => {
       ].includes(project.id),
     );
 
-    expect(projects.length).toBeGreaterThanOrEqual(7);
+    expect(projects.length).toBeGreaterThanOrEqual(6);
     projects.forEach((project) => {
       expect(project.figmaUrl || project.figmaLinks?.length).toBeTruthy();
     });
