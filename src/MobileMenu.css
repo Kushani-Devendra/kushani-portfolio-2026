@@ -1,0 +1,17 @@
+.menu { display: none; }
+.menu-button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--case-strong); }
+.menu-page { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; background: var(--case-bg); color: var(--case-text); font-size: 16px; overscroll-behavior: contain; }
+.menu-page[open] { display: flex; flex-direction: column; padding: 0 20px 28px; overflow-y: auto; animation: menu-drop 0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+.menu-page::backdrop { background: none; }
+.menu-bar { display: flex; flex: none; align-items: center; justify-content: space-between; height: 64px; }
+.menu-bar strong { color: var(--case-strong); font-weight: 600; }
+.menu-page nav { display: grid; margin: 24px 0 48px; }
+.menu-page nav a { padding: 18px 0; border-bottom: 1px solid var(--case-line); color: var(--case-strong); font-size: 30px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; text-decoration: none; }
+.menu-page nav a:active { color: var(--case-muted); }
+.menu-end { margin-top: auto; }
+.menu-end a { display: inline-block; padding: 6px 0; text-decoration: none; }
+.menu-end > a { color: var(--case-strong); font-weight: 600; }
+.menu-end ul { display: flex; flex-wrap: wrap; gap: 0 24px; list-style: none; color: var(--case-muted); }
+@keyframes menu-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@media (max-width: 640px) { .menu { display: block; } }
+@media (prefers-reduced-motion: reduce) { .menu-page[open] { animation: none; } }

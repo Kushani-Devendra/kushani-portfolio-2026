@@ -1,0 +1,17 @@
+.lh { overflow: hidden; border: 1px solid var(--case-line); border-radius: 16px; background: var(--case-panel); }
+.lh table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; line-height: 1.4; text-align: center; }
+.lh th { font-weight: 400; color: var(--case-muted); }
+.lh thead th { padding: 20px 8px 0; }
+.lh tbody th { padding-left: 24px; color: var(--case-strong); font-weight: 600; text-align: left; }
+.lh td { padding: 16px 8px 20px; }
+.lh tbody tr + tr { border-top: 1px solid var(--case-line); }
+.lh-score { --colour: #16803C; display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: radial-gradient(closest-side, var(--case-panel) 85%, transparent 87%), conic-gradient(var(--colour) calc(var(--score) * 1%), var(--case-line) 0); color: var(--case-strong); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lh-score.is-middle { --colour: #B45309; }
+@media (max-width: 560px) {
+  .lh table, .lh tbody, .lh tr { display: block; }
+  .lh thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lh tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 8px; padding: 18px 16px 22px; }
+  .lh tbody th { grid-column: 1 / -1; padding: 0; }
+  .lh td { padding: 0; }
+  .lh td::after { content: attr(data-label); display: block; margin-top: 8px; color: var(--case-muted); }
+}

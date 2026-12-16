@@ -1,0 +1,77 @@
+.sf-panel { background: var(--case-panel); border: 1px solid var(--case-line); border-radius: 16px; padding: 28px; font-size: 14px; line-height: 1.45; }
+.case .sf-panel img { border: 0; border-radius: 0; background: none; }
+
+/* Cards with their controls on top */
+.sf-card { padding: 0; overflow: hidden; }
+.sf-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 12px; border-bottom: 1px solid var(--case-line); }
+.sf-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-controls button { border: 1px solid var(--case-line); background: none; color: var(--case-muted); font: inherit; font-size: 14px; line-height: 1.4; padding: 6px 14px; border-radius: 99px; transition: color 0.15s ease, background-color 0.15s ease; }
+.sf-controls button:hover { color: var(--case-strong); background: var(--case-bg); }
+.sf-choice button[aria-pressed='true'] { background: var(--case-strong); border-color: var(--case-strong); color: var(--case-bg); }
+
+/* Figma file pages */
+.sf-file { display: grid; grid-template-columns: minmax(0, 476fr) minmax(0, 178fr); padding: 0; overflow: hidden; }
+.sf-pages { border-left: 1px solid var(--case-line); padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; }
+.sf-pages h3 { font-size: 13px; font-weight: 600; color: var(--case-muted); padding: 0 10px 8px; }
+.sf-pages button { text-align: left; background: none; border: 0; font: inherit; font-size: 14px; color: var(--case-text); padding: 8px 10px; border-radius: 8px; }
+.sf-pages button:hover { background: var(--case-bg); }
+.sf-pages button[aria-pressed='true'] { background: #eff1fd; color: #4152cc; font-weight: 600; }
+
+/* Figma page screenshots */
+.sf-shot { overflow: hidden; }
+
+/* Tokens on the accounts card */
+.sf-stage-wrap { overflow-x: auto; overflow-y: hidden; background: #f4f4f3; }
+.sf-stage { position: relative; font-size: 11px; line-height: 1; }
+.case .sf-stage img { position: absolute; max-width: none; filter: drop-shadow(0 8px 20px rgba(25, 24, 23, 0.07)); }
+.sf-notes { position: absolute; inset: 0; animation: sf-in 0.2s ease-out; }
+.sf-notes svg { position: absolute; inset: 0; }
+.sf-notes path { fill: none; stroke-width: 1; }
+.sf-blue { stroke: #2563EB; fill: #2563EB; }
+.sf-pink { stroke: #C2206B; fill: #C2206B; }
+.sf-notes circle { stroke: none; }
+.sf-fill-blue { fill: rgba(47, 107, 255, 0.17); }
+.sf-fill-pink { fill: rgba(214, 41, 123, 0.2); }
+.sf-outline { fill: none; stroke: #2563EB; stroke-width: 1; }
+.sf-ruler { stroke: #D4281C; }
+.sf-size, .sf-pill { position: absolute; color: #fff; font-weight: 600; white-space: nowrap; }
+.sf-size { transform: translate(-50%, -50%); background: #D4281C; border-radius: 4px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.sf-pill { transform: translateY(-50%); display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 4px 0 8px; border-radius: 99px; background: #2563EB; }
+.sf-pill-pink { background: #C2206B; }
+.sf-pill b { min-width: 14px; padding: 2px 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.22); text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sf-pill i { width: 12px; height: 12px; border-radius: 99px; border: 1.5px solid #fff; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
+.sf-pill:not(:has(b, i)) { padding-right: 8px; }
+@keyframes sf-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sf-notes { animation: none; } }
+
+/* Code */
+.sf-code-bar { padding: 8px 12px 8px 24px; color: var(--case-muted); }
+.sf-code { margin: 0; padding: 20px 24px 20px 0; overflow-x: auto; font: 14px/1.75 'JetBrains Mono', ui-monospace, Consolas, Menlo, monospace; font-variant-ligatures: none; tab-size: 2; color: var(--case-muted); }
+.sf-code code { display: block; width: max-content; font: inherit; counter-reset: line; }
+.sf-code-line { display: block; }
+.sf-code-line::before { counter-increment: line; content: counter(line); display: inline-block; width: 40px; margin-right: 20px; text-align: right; color: #8C8983; }
+.sf-code-keyword { color: #B4236A; }
+.sf-code-component { color: #6D3FD0; }
+.sf-code-prop { color: #0B62A8; }
+.sf-code-string { color: #1B7440; }
+.sf-code-value { color: #9A4B00; }
+
+/* Documentation */
+.sf-scroll { height: 520px; overflow: auto; }
+.sf-scroll img { width: 100%; display: block; }
+
+/* Melon Box */
+.sf-desktop { display: grid; place-items: center; height: 320px; background: #E4E2DC; }
+.sf-screen { display: block; width: 100%; aspect-ratio: 1160 / 830; object-fit: cover; object-position: top; }
+
+.sf-shot:focus-visible, .sf-scroll:focus-visible, .sf-code:focus-visible, .sf-stage-wrap:focus-visible { outline: 2px solid var(--case-strong); outline-offset: -2px; }
+
+@media (max-width: 700px) {
+  .sf-panel { padding: 18px 16px; }
+  .sf-file, .sf-card { padding: 0; }
+  .sf-file { grid-template-columns: minmax(0, 1fr); }
+  .sf-pages { border-left: 0; border-top: 1px solid var(--case-line); }
+  /* Wide figures keep a readable size and scroll sideways. */
+  .sf-shot { overflow-x: auto; }
+  .case .sf-shot img, .case .sf-scroll img { width: 560px; max-width: none; }
+}

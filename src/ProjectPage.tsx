@@ -1,1208 +1,342 @@
-import React, { useRef, useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { ALL_PROJECTS, Project, CaseSection } from "./data";
-import { PasswordGate, useAuth } from "./PasswordGate";
-import Footer from "./Footer";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ALL_PROJECTS, ORDERED_PROJECTS, CaseSection, Project } from "./data";
+import { getSections, readingMinutes } from "./readingTime";
+import { MobileMenu } from "./MobileMenu";
+import { SkipLink } from "./SkipLink";
+import { SiteFooter } from "./SiteFooter";
+import { useSmoothScroll } from "./smoothScroll";
+import { FIGURES } from "./figures";
+import { ProjectBadges, ProtectedTag } from "./ProjectBadges";
+import NotFoundPage from "./NotFoundPage";
+import "./ProjectPage.css";
 
-const easeOut = [0.22, 1, 0.36, 1] as [number, number, number, number];
-
-// ─── Sticky sidebar TOC ───────────────────────────────────────────────────────
-function TableOfContents({
-  sections,
-  activeId,
-  accent,
-}: {
-  sections: CaseSection[];
-  activeId: string;
-  accent: string;
-}) {
+function Paragraph({ text }: { text: string }) {
   return (
-    <nav style={{ position: "sticky", top: 100, paddingTop: 4 }}>
-      <div
-        style={{
-          fontFamily: "Instrument Sans, sans-serif",
-          fontSize: 10,
-          fontWeight: 700,
-          letterSpacing: "0.1em",
-          textTransform: "uppercase",
-          color: "#C4C5C7",
-          marginBottom: 16,
-        }}
-      >
-        Contents
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {sections.map((s) => {
-          const active = activeId === s.id;
-          return (
-            <a
-              key={s.id}
-              href={`#${s.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                document
-                  .getElementById(s.id)
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 13,
-                fontWeight: active ? 600 : 400,
-                color: active ? "#2E2C29" : "#9FA0A3",
-                textDecoration: "none",
-                padding: "6px 0 6px 14px",
-                borderLeft: `2px solid ${active ? accent : "transparent"}`,
-                transition: "all 0.2s",
-                letterSpacing: "-0.01em",
-                display: "block",
-              }}
-              onMouseEnter={(e) => {
-                if (!active)
-                  (e.currentTarget as HTMLAnchorElement).style.color =
-                    "#2E2C29";
-              }}
-              onMouseLeave={(e) => {
-                if (!active)
-                  (e.currentTarget as HTMLAnchorElement).style.color =
-                    "#9FA0A3";
-              }}
-            >
-              {s.label}
-            </a>
-          );
-        })}
-      </div>
-    </nav>
+    <p>
+      {text.split("**").map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
+    </p>
   );
 }
 
-// ─── Figma embed ──────────────────────────────────────────────────────────────
-function FigmaEmbed({ url, title }: { url: string; title: string }) {
-  const [loaded, setLoaded] = useState(false);
+// The list picks the screenshot beside it. On phones each item shows its own.
+function Features({ items }: { items: NonNullable<CaseSection["features"]> }) {
+  const [open, setOpen] = useState(0);
+  const { src, alt } = items[open];
   return (
-    <div
-      style={{
-        borderRadius: 16,
-        overflow: "hidden",
-        border: "1px solid rgba(0,0,0,0.08)",
-        background: "#F5F4F0",
-        position: "relative",
-      }}
-    >
-      {!loaded && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexDirection: "column",
-            gap: 12,
-          }}
-        >
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              border: "2px solid rgba(0,0,0,0.1)",
-              borderTopColor: "#2E2C29",
-              borderRadius: "50%",
-              animation: "spin 0.8s linear infinite",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: "Instrument Sans, sans-serif",
-              fontSize: 13,
-              color: "#9FA0A3",
-            }}
-          >
-            Loading Figma…
-          </span>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        </div>
-      )}
-      <iframe
-        src={url}
-        title={`${title} — Figma`}
-        allowFullScreen
-        onLoad={() => setLoaded(true)}
-        style={{
-          width: "100%",
-          height: 600,
-          border: "none",
-          display: "block",
-          opacity: loaded ? 1 : 0,
-          transition: "opacity 0.4s",
-        }}
-      />
+    <div className="case-features">
+      <ul>
+        {items.map((item, i) => (
+          <li key={item.title}>
+            <button type="button" aria-pressed={i === open} onClick={() => setOpen(i)}>
+              <strong>{item.title}</strong>
+              <span>{item.text}</span>
+            </button>
+            <img src={item.src} alt={item.alt} loading="lazy" />
+          </li>
+        ))}
+      </ul>
+      <a href={src} target="_blank" rel="noreferrer">
+        <img key={src} src={src} alt={alt} />
+      </a>
     </div>
   );
 }
 
-// ─── Section block ────────────────────────────────────────────────────────────
-function SectionBlock({
-  section,
-  accentColor,
-}: {
-  section: CaseSection;
-  accentColor: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  return (
-    <div
-      id={section.id}
-      ref={ref}
-      style={{
-        paddingTop: 80,
-        scrollMarginTop: 100,
-      }}
-    >
-      {/* Section label */}
-      <div
-        style={{
-          fontFamily: "Instrument Sans, sans-serif",
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: "0.1em",
-          textTransform: "uppercase",
-          color: accentColor,
-          marginBottom: 12,
-        }}
-      >
-        {section.label}
-      </div>
-
-      {/* Section heading */}
-      <h2
-        style={{
-          fontFamily: "Instrument Serif, serif",
-          fontWeight: 400,
-          fontSize: "clamp(26px, 3vw, 38px)",
-          letterSpacing: "-0.03em",
-          color: "#2E2C29",
-          lineHeight: 1.15,
-          marginBottom: section.body ? 24 : 0,
-        }}
-      >
-        {section.heading}
-      </h2>
-
-      {/* Body */}
-      {section.body && (
-        <p
-          style={{
-            fontFamily: "Instrument Sans, sans-serif",
-            fontWeight: 300,
-            fontSize: 17,
-            lineHeight: 1.8,
-            color: "#4A4845",
-            letterSpacing: "-0.01em",
-            maxWidth: 680,
-            marginBottom: section.subsections ? 40 : 0,
-          }}
-        >
-          {section.body}
-        </p>
-      )}
-
-      {/* Subsections */}
-      {section.subsections && section.subsections.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-          {section.subsections.map((sub, i) => (
-            <div key={i}>
-              <h3
-                style={{
-                  fontFamily: "Instrument Sans, sans-serif",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  letterSpacing: "-0.02em",
-                  color: "#2E2C29",
-                  marginBottom: 10,
-                }}
-              >
-                {sub.heading}
-              </h3>
-              <p
-                style={{
-                  fontFamily: "Instrument Sans, sans-serif",
-                  fontWeight: 300,
-                  fontSize: 16,
-                  lineHeight: 1.75,
-                  color: "#5C5A57",
-                  letterSpacing: "-0.01em",
-                  maxWidth: 640,
-                }}
-              >
-                {sub.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Related project card ─────────────────────────────────────────────────────
-function RelatedCard({ project }: { project: Project }) {
-  const [hovered, setHovered] = useState(false);
-  const navigate = useNavigate();
-  const hasCover = !!(project.thumbImage || project.bgImage);
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={() => {
-        navigate(`/work/${project.id}`);
-        window.scrollTo(0, 0);
-      }}
-      data-cursor
-      style={{ cursor: "pointer", flex: 1, minWidth: 0 }}
-    >
-      <div
-        style={{
-          borderRadius: 16,
-          overflow: "hidden",
-          height: 220,
-          background: project.bg,
-          marginBottom: 16,
-          boxShadow: hovered
-            ? "0 16px 40px rgba(0,0,0,0.16)"
-            : "0 2px 12px rgba(0,0,0,0.08)",
-          transition: "box-shadow 0.3s ease",
-        }}
-      >
-        {hasCover ? (
-          <motion.img
-            src={project.thumbImage || project.bgImage}
-            alt={project.title}
-            animate={{ scale: hovered ? 1.04 : 1 }}
-            transition={{ duration: 0.5, ease: easeOut }}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              objectPosition: "top",
-              display: "block",
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              height: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                background: project.accent + "30",
-              }}
-            />
-          </div>
-        )}
-      </div>
-      <div
-        style={{
-          fontFamily: "Instrument Sans, sans-serif",
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: "0.07em",
-          textTransform: "uppercase",
-          color: "#9FA0A3",
-          marginBottom: 6,
-        }}
-      >
-        {project.tags[0]}
-      </div>
-      <div
-        style={{
-          fontFamily: "Instrument Serif, serif",
-          fontSize: 20,
-          letterSpacing: "-0.03em",
-          color: "#2E2C29",
-          lineHeight: 1.2,
-          textDecoration: hovered ? "underline" : "none",
-          textDecorationColor: "rgba(0,0,0,0.2)",
-          textUnderlineOffset: 3,
-          transition: "text-decoration 0.2s",
-        }}
-      >
-        {project.title}
-      </div>
-    </div>
-  );
-}
-
-// ─── Main project page ────────────────────────────────────────────────────────
-export default function ProjectPage() {
-  const { id } = useParams<{ id: string }>();
-  const [gateOpen, setGateOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("");
-  const { authed, unlock } = useAuth();
-
-  const project = ALL_PROJECTS.find((p) => p.id === id);
+function useActiveSection(ids: string) {
+  const [active, setActive] = useState("");
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [id]);
+    const elements = ids
+      .split(" ")
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
 
-  // Scroll-spy for TOC
+    const update = () => {
+      const atEnd =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 2;
+      const passed = elements.filter(
+        (el) => el.getBoundingClientRect().top <= 180,
+      );
+      const current = atEnd
+        ? elements[elements.length - 1]
+        : passed[passed.length - 1] || elements[0];
+      setActive(current?.id ?? "");
+    };
+
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [ids]);
+
+  return active;
+}
+
+// The thumbnail plays the same clip as the work cards. Clicking anywhere on it
+// pauses or plays. With reduced motion it waits for the first click.
+function Hero({ project }: { project: Project }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const play = () => ref.current?.play().catch(() => {});
+
   useEffect(() => {
-    if (!project?.sections) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: "-20% 0px -60% 0px", threshold: 0 },
-    );
-    project.sections.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, [id, project]);
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) play();
+  }, []);
 
-  if (!project) {
+  if (!project.thumbVideo) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexDirection: "column",
-          gap: 20,
-        }}
-      >
-        <p style={{ fontFamily: "Instrument Serif, serif", fontSize: 32 }}>
-          Project not found.
-        </p>
-        <Link
-          to="/work"
-          style={{
-            fontFamily: "Instrument Sans, sans-serif",
-            color: "#2E2C29",
-          }}
-        >
-          ← Back to work
-        </Link>
+      <div className="case-hero">
+        <img src={project.thumbImage} alt={`${project.title} screens`} />
       </div>
     );
   }
-
-  const handleUnlock = () => {
-    unlock();
-    setGateOpen(false);
-    if (project.liveUrl && project.liveUrl !== "#") {
-      window.open(project.liveUrl, "_blank", "noopener,noreferrer");
-    }
-  };
-
-  const related = ALL_PROJECTS.filter((p) => p.id !== project.id).slice(0, 3);
-  const currentIndex = ALL_PROJECTS.findIndex((p) => p.id === id);
-  const prevProject = currentIndex > 0 ? ALL_PROJECTS[currentIndex - 1] : null;
-  const nextProject =
-    currentIndex < ALL_PROJECTS.length - 1
-      ? ALL_PROJECTS[currentIndex + 1]
-      : null;
-
-  const hasSections = project.sections && project.sections.length > 0;
-  const figmaPreviewLinks =
-    project.figmaLinks && project.figmaLinks.length > 0
-      ? project.figmaLinks
-      : project.figmaUrl
-        ? [
-            {
-              label: "Figma file",
-              url: project.figmaUrl,
-              sourceUrl: project.figmaUrl,
-            },
-          ]
-        : [];
-
   return (
-    <div style={{ minHeight: "100vh", background: "#fff" }}>
-      {/* Password gate modal */}
-      <AnimatePresence>
-        {gateOpen && !authed && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setGateOpen(false);
-            }}
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 99999,
-              background: "rgba(0,0,0,0.5)",
-              backdropFilter: "blur(8px)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-            }}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3, ease: easeOut }}
-              style={{
-                background: "#FAFAF8",
-                borderRadius: 24,
-                padding: "48px 40px",
-                width: "100%",
-                maxWidth: 400,
-                boxShadow: "0 32px 80px rgba(0,0,0,0.3)",
-                position: "relative",
-              }}
-            >
-              <button
-                onClick={() => setGateOpen(false)}
-                style={{
-                  position: "absolute",
-                  top: 16,
-                  right: 16,
-                  width: 32,
-                  height: 32,
-                  borderRadius: "50%",
-                  background: "rgba(0,0,0,0.06)",
-                  border: "none",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                  <path
-                    d="M1 1l10 10M11 1L1 11"
-                    stroke="#2E2C29"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-              <PasswordGate onUnlock={handleUnlock} modal />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── Hero ── */}
-      <div
-        style={{
-          background: "#FAFAF8",
-          borderBottom: "1px solid rgba(0,0,0,0.07)",
-          paddingTop: 96,
-        }}
+    <div className="case-hero">
+      <video
+        ref={ref}
+        src={project.thumbVideo}
+        poster={project.thumbImage}
+        muted
+        loop
+        playsInline
+        preload="none"
+        aria-label={`Clip of ${project.title} being used`}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        aria-label={playing ? "Pause the clip" : "Play the clip"}
+        onClick={() => (playing ? ref.current?.pause() : play())}
       >
-        <div
-          style={{
-            maxWidth: 1100,
-            margin: "0 auto",
-            padding: "60px 72px 56px",
-          }}
-        >
-          {/* Breadcrumb */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 36,
-            }}
-          >
-            <Link
-              to="/"
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 13,
-                color: "#C4C5C7",
-                textDecoration: "none",
-              }}
-            >
-              Home
-            </Link>
-            <span style={{ color: "#E0E0E0", fontSize: 13 }}>/</span>
-            <Link
-              to="/work"
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 13,
-                color: "#C4C5C7",
-                textDecoration: "none",
-              }}
-            >
-              Work
-            </Link>
-            <span style={{ color: "#E0E0E0", fontSize: 13 }}>/</span>
-            <span
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 13,
-                color: "#9FA0A3",
-              }}
-            >
-              {project.title}
-            </span>
-          </div>
-
-          {/* Category */}
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              marginBottom: 20,
-            }}
-          >
-            <div
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: "50%",
-                background: project.accent,
-              }}
-            />
-            <span
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 12,
-                fontWeight: 600,
-                letterSpacing: "0.09em",
-                textTransform: "uppercase",
-                color: project.accent,
-              }}
-            >
-              {project.category}
-            </span>
-          </div>
-
-          {/* Title */}
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: easeOut }}
-            style={{
-              fontFamily: "Instrument Serif, serif",
-              fontWeight: 400,
-              fontSize: "clamp(40px, 5.5vw, 68px)",
-              letterSpacing: "-0.03em",
-              color: "#2E2C29",
-              lineHeight: 1.05,
-              marginBottom: 28,
-              maxWidth: 780,
-            }}
-          >
-            {project.title}
-          </motion.h1>
-
-          {/* Overview line */}
-          {project.overview && (
-            <motion.p
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.1, ease: easeOut }}
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontWeight: 300,
-                fontSize: 18,
-                lineHeight: 1.7,
-                color: "#6B6A67",
-                letterSpacing: "-0.01em",
-                maxWidth: 640,
-                marginBottom: 40,
-              }}
-            >
-              {project.overview}
-            </motion.p>
-          )}
-
-          {/* Meta row */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "16px 48px",
-              paddingTop: 28,
-              borderTop: "1px solid rgba(0,0,0,0.08)",
-            }}
-          >
-            {[
-              { label: "Client", value: project.client },
-              { label: "Year", value: project.year },
-              { label: "Duration", value: project.duration },
-              { label: "Role", value: project.role },
-            ]
-              .filter((m) => m.value)
-              .map(({ label, value }) => (
-                <div key={label}>
-                  <div
-                    style={{
-                      fontFamily: "Instrument Sans, sans-serif",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      letterSpacing: "0.1em",
-                      textTransform: "uppercase",
-                      color: "#C4C5C7",
-                      marginBottom: 5,
-                    }}
-                  >
-                    {label}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "Instrument Sans, sans-serif",
-                      fontSize: 14,
-                      fontWeight: 500,
-                      color: "#2E2C29",
-                      letterSpacing: "-0.01em",
-                    }}
-                  >
-                    {value}
-                  </div>
-                </div>
-              ))}
-
-            {project.tools && (
-              <div>
-                <div
-                  style={{
-                    fontFamily: "Instrument Sans, sans-serif",
-                    fontSize: 10,
-                    fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    color: "#C4C5C7",
-                    marginBottom: 5,
-                  }}
-                >
-                  Tools
-                </div>
-                <div
-                  style={{
-                    fontFamily: "Instrument Sans, sans-serif",
-                    fontSize: 14,
-                    fontWeight: 400,
-                    color: "#2E2C29",
-                    letterSpacing: "-0.01em",
-                  }}
-                >
-                  {project.tools.join(" · ")}
-                </div>
-              </div>
-            )}
-
-            {/* Live link or Figma link */}
-            {project.liveUrl && (
-              <div style={{ display: "flex", alignItems: "flex-end" }}>
-                <button
-                  onClick={() => {
-                    if (authed) {
-                      if (project.liveUrl && project.liveUrl !== "#") {
-                        window.open(
-                          project.liveUrl,
-                          "_blank",
-                          "noopener,noreferrer",
-                        );
-                      }
-                    } else {
-                      setGateOpen(true);
-                    }
-                  }}
-                  data-cursor
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontFamily: "Instrument Sans, sans-serif",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: project.accent,
-                    background: "transparent",
-                    border: `1px solid ${project.accent}50`,
-                    borderRadius: 99,
-                    padding: "7px 16px",
-                    cursor: "pointer",
-                    transition: "all 0.2s",
-                    letterSpacing: "-0.01em",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = project.accent + "15")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
-                >
-                  View live ↗
-                </button>
-              </div>
-            )}
-          </motion.div>
-        </div>
-      </div>
-
-      {/* ── Main content: TOC + body ── */}
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 72px 80px" }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: hasSections ? "180px 1fr" : "1fr",
-            gap: hasSections ? 64 : 0,
-          }}
-        >
-          {/* Sidebar TOC */}
-          {hasSections && (
-            <div style={{ paddingTop: 80 }}>
-              <TableOfContents
-                sections={project.sections!}
-                activeId={activeSection}
-                accent={project.accent}
-              />
-            </div>
-          )}
-
-          {/* Main body */}
-          <div>
-            {/* Figma embeds */}
-            {figmaPreviewLinks.length > 0 && (
-              <div style={{ paddingTop: 64 }}>
-                <div
-                  style={{
-                    fontFamily: "Instrument Sans, sans-serif",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    color: "#9FA0A3",
-                    marginBottom: 16,
-                  }}
-                >
-                  Figma previews
-                </div>
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 24 }}
-                >
-                  {figmaPreviewLinks.map((preview, index) => (
-                    <div key={`${preview.label}-${index}`}>
-                      <div
-                        style={{
-                          fontFamily: "Instrument Sans, sans-serif",
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: "#2E2C29",
-                          marginBottom: 10,
-                        }}
-                      >
-                        {preview.label}
-                      </div>
-                      <FigmaEmbed
-                        url={preview.url}
-                        title={`${project.title} — ${preview.label}`}
-                      />
-                      <p
-                        style={{
-                          fontFamily: "Instrument Sans, sans-serif",
-                          fontSize: 12,
-                          color: "#C4C5C7",
-                          marginTop: 10,
-                          letterSpacing: "-0.01em",
-                        }}
-                      >
-                        Browse the preview above or{" "}
-                        <a
-                          href={preview.sourceUrl || preview.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            color: project.accent,
-                            textDecoration: "underline",
-                            textUnderlineOffset: 2,
-                          }}
-                        >
-                          open this view in Figma
-                        </a>
-                        .
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Case study sections */}
-            {hasSections &&
-              project.sections!.map((section) => (
-                <SectionBlock
-                  key={section.id}
-                  section={section}
-                  accentColor={project.accent}
-                />
-              ))}
-
-            {/* Fallback: old-style content blocks if no sections */}
-            {!hasSections && (
-              <div style={{ paddingTop: 64 }}>
-                {project.challenge && (
-                  <div style={{ marginBottom: 56 }}>
-                    <div
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        letterSpacing: "0.1em",
-                        textTransform: "uppercase",
-                        color: project.accent,
-                        marginBottom: 12,
-                      }}
-                    >
-                      Challenge
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontWeight: 300,
-                        fontSize: 17,
-                        lineHeight: 1.8,
-                        color: "#4A4845",
-                        maxWidth: 640,
-                      }}
-                    >
-                      {project.challenge}
-                    </p>
-                  </div>
-                )}
-                {project.solution && (
-                  <div style={{ marginBottom: 56 }}>
-                    <div
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        letterSpacing: "0.1em",
-                        textTransform: "uppercase",
-                        color: project.accent,
-                        marginBottom: 12,
-                      }}
-                    >
-                      Approach
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontWeight: 300,
-                        fontSize: 17,
-                        lineHeight: 1.8,
-                        color: "#4A4845",
-                        maxWidth: 640,
-                      }}
-                    >
-                      {project.solution}
-                    </p>
-                  </div>
-                )}
-                {project.outcome && (
-                  <div
-                    style={{
-                      marginBottom: 56,
-                      padding: "24px 28px",
-                      background: project.accent + "0D",
-                      border: `1px solid ${project.accent}28`,
-                      borderLeft: `3px solid ${project.accent}`,
-                      borderRadius: 14,
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        letterSpacing: "0.1em",
-                        textTransform: "uppercase",
-                        color: project.accent,
-                        marginBottom: 12,
-                      }}
-                    >
-                      Outcome
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "Instrument Sans, sans-serif",
-                        fontWeight: 300,
-                        fontSize: 17,
-                        lineHeight: 1.8,
-                        color: "#4A4845",
-                        maxWidth: 640,
-                        margin: 0,
-                      }}
-                    >
-                      {project.outcome}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Credits */}
-            {project.credits && project.credits.length > 0 && (
-              <div
-                style={{
-                  marginTop: 80,
-                  paddingTop: 40,
-                  borderTop: "1px solid rgba(0,0,0,0.07)",
-                }}
-              >
-                <div
-                  style={{
-                    fontFamily: "Instrument Sans, sans-serif",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    color: "#C4C5C7",
-                    marginBottom: 20,
-                  }}
-                >
-                  Credits
-                </div>
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 12 }}
-                >
-                  {project.credits.map((credit, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: 12,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: "Instrument Sans, sans-serif",
-                          fontSize: 14,
-                          fontWeight: 300,
-                          color: "#9FA0A3",
-                          minWidth: 240,
-                        }}
-                      >
-                        {credit.role} →
-                      </span>
-                      {credit.url ? (
-                        <a
-                          href={credit.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            fontFamily: "Instrument Sans, sans-serif",
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: "#2E2C29",
-                            textDecoration: "underline",
-                            textDecorationColor: "rgba(0,0,0,0.2)",
-                            textUnderlineOffset: 3,
-                          }}
-                          onMouseEnter={(e) =>
-                            (e.currentTarget.style.color = project.accent)
-                          }
-                          onMouseLeave={(e) =>
-                            (e.currentTarget.style.color = "#2E2C29")
-                          }
-                        >
-                          {credit.name} ↗
-                        </a>
-                      ) : (
-                        <span
-                          style={{
-                            fontFamily: "Instrument Sans, sans-serif",
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: "#2E2C29",
-                          }}
-                        >
-                          {credit.name}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Prev / Next ── */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(0,0,0,0.07)",
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-        }}
-      >
-        {prevProject ? (
-          <Link
-            to={`/work/${prevProject.id}`}
-            onClick={() => window.scrollTo(0, 0)}
-            data-cursor
-            style={{
-              padding: "36px 64px",
-              textDecoration: "none",
-              borderRight: "1px solid rgba(0,0,0,0.07)",
-              transition: "background 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(0,0,0,0.02)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "transparent")
-            }
-          >
-            <div
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "#C4C5C7",
-                marginBottom: 8,
-              }}
-            >
-              ← Previous
-            </div>
-            <div
-              style={{
-                fontFamily: "Instrument Serif, serif",
-                fontSize: 22,
-                letterSpacing: "-0.03em",
-                color: "#2E2C29",
-              }}
-            >
-              {prevProject.title}
-            </div>
-          </Link>
-        ) : (
-          <div />
-        )}
-        {nextProject ? (
-          <Link
-            to={`/work/${nextProject.id}`}
-            onClick={() => window.scrollTo(0, 0)}
-            data-cursor
-            style={{
-              padding: "36px 64px",
-              textDecoration: "none",
-              textAlign: "right",
-              transition: "background 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(0,0,0,0.02)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "transparent")
-            }
-          >
-            <div
-              style={{
-                fontFamily: "Instrument Sans, sans-serif",
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "#C4C5C7",
-                marginBottom: 8,
-              }}
-            >
-              Next →
-            </div>
-            <div
-              style={{
-                fontFamily: "Instrument Serif, serif",
-                fontSize: 22,
-                letterSpacing: "-0.03em",
-                color: "#2E2C29",
-              }}
-            >
-              {nextProject.title}
-            </div>
-          </Link>
-        ) : (
-          <div />
-        )}
-      </div>
-
-      {/* ── More projects ── */}
-      <div
-        style={{
-          background: "#F9F8F6",
-          padding: "72px 72px 80px",
-          borderTop: "1px solid rgba(0,0,0,0.06)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-end",
-            marginBottom: 40,
-          }}
-        >
-          <h2
-            style={{
-              fontFamily: "Instrument Serif, serif",
-              fontWeight: 400,
-              fontSize: 32,
-              letterSpacing: "-0.04em",
-              color: "#2E2C29",
-            }}
-          >
-            More work
-          </h2>
-          <Link
-            to="/work"
-            style={{
-              fontFamily: "Instrument Sans, sans-serif",
-              fontSize: 14,
-              fontWeight: 500,
-              color: "#9FA0A3",
-              textDecoration: "none",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "#2E2C29")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "#9FA0A3")}
-          >
-            View all →
-          </Link>
-        </div>
-        <div style={{ display: "flex", gap: 24 }}>
-          {related.map((p) => (
-            <RelatedCard key={p.id} project={p} />
-          ))}
-        </div>
-      </div>
-
-      {/* Footer */}
-      <Footer />
+        <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+          <path d={playing ? "M2 1h3v10H2zM7 1h3v10H7z" : "M3 1l8 5-8 5z"} />
+        </svg>
+      </button>
     </div>
   );
+}
+
+function LiveLink({ url }: { url: string }) {
+  return (
+    <a className="case-link" href={url} target="_blank" rel="noopener noreferrer">
+      Visit live site
+    </a>
+  );
+}
+
+function CaseStudy({ project }: { project: Project }) {
+  const scrollToSection = useSmoothScroll();
+  const sections = getSections(project);
+  const details = (
+    [
+      ["Client", project.client],
+      ["Role", project.role],
+      ["Duration", project.duration ?? project.year],
+      ["Scope", project.scope],
+      ["Tools", project.tools?.join(", ")],
+      ["Live site", project.liveUrl && <LiveLink url={project.liveUrl} />],
+    ] as [string, React.ReactNode][]
+  ).filter(([, value]) => value);
+
+  const toc: { id: string; title: string; phase?: string }[] = [
+    ...(project.summary ? [{ id: "overview", title: "Overview" }] : []),
+    ...sections.map(({ id, title, phase }) => ({ id, title, phase })),
+    ...(project.takeaways ? [{ id: "takeaways", title: "Takeaways" }] : []),
+  ];
+  const current = useActiveSection(toc.map((item) => item.id).join(" "));
+  // While a clicked section is on its way, the sections in between aren't highlighted.
+  const [clicked, setClicked] = useState("");
+  const active = clicked || current;
+  const goTo = (event: React.MouseEvent, id: string) => {
+    const target = document.getElementById(id);
+    if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Without this the browser jumps to the section before the scroll starts.
+    event.preventDefault();
+    window.history.replaceState(window.history.state, "", `#${id}`);
+    setClicked(id);
+    scrollToSection(target, () => setClicked(""));
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  };
+  // Scrolling by hand takes over from the click.
+  useEffect(() => {
+    const clear = () => setClicked("");
+    window.addEventListener("wheel", clear, { passive: true });
+    window.addEventListener("touchmove", clear, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", clear);
+      window.removeEventListener("touchmove", clear);
+    };
+  }, []);
+  const side = useRef<HTMLElement>(null);
+  const next =
+    ORDERED_PROJECTS[(ORDERED_PROJECTS.indexOf(project) + 1) % ORDERED_PROJECTS.length];
+
+  // Keeps the current section in view when the contents are taller than the window.
+  useEffect(() => {
+    const link = side.current?.querySelector<HTMLElement>("[aria-current]");
+    if (link) {
+      side.current!.scrollTo({
+        top: link.offsetTop - side.current!.clientHeight / 2,
+        behavior: "smooth",
+      });
+    }
+  }, [active]);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${project.title} | Kushani Sasiprabha`;
+    return () => {
+      document.title = previous;
+    };
+  }, [project]);
+
+  return (
+    <>
+    <SkipLink />
+    <div className="case">
+      <aside className="case-side" ref={side}>
+        <Link to="/#work" className="case-back">
+          ← All work
+        </Link>
+        <MobileMenu />
+        <nav aria-label="On this page">
+          <ul className="case-toc">
+            {toc.map(({ id, title, phase }) => (
+              <li key={id}>
+                {phase && <span>{phase}</span>}
+                <a
+                  href={`#${id}`}
+                  aria-current={active === id ? "true" : undefined}
+                  onClick={(event) => goTo(event, id)}
+                >
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+
+      <main className="case-main" id="content" tabIndex={-1}>
+        <header>
+          <h1>{project.title}</h1>
+          {project.brief && <p className="case-tagline">{project.brief}</p>}
+          <dl className="case-meta">
+            {details.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <ProjectBadges
+            id={project.id}
+            minutes={readingMinutes(project)}
+          />
+        </header>
+        {project.thumbImage && (
+          <div className="case-top">
+            <Hero project={project} />
+            {project.protected && <ProtectedTag />}
+          </div>
+        )}
+        {project.summary && (
+          <section id="overview">
+            <h2 className="case-title">Overview</h2>
+            <Paragraph text={project.summary} />
+          </section>
+        )}
+
+        {sections.map((section, index) => (
+          <React.Fragment key={section.id}>
+          {section.phase && <h2 className="case-phase">{section.phase}</h2>}
+          <section id={section.id}>
+            {/* Under a stage of the process, the sections are one level down. */}
+            {React.createElement(
+              sections.slice(0, index + 1).some(({ phase }) => phase) ? "h3" : "h2",
+              { className: "case-title" },
+              section.title,
+            )}
+            {section.body.map((paragraph) => (
+              <Paragraph key={paragraph} text={paragraph} />
+            ))}
+            {section.points && (
+              <ul className="case-points">
+                {section.points.map(([title, text]) => (
+                  <li key={title}>
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {section.features && <Features items={section.features} />}
+            {section.visual && (
+              <div className="case-figure">
+                {React.createElement(FIGURES[section.visual])}
+              </div>
+            )}
+            {section.figures?.map((figure) => (
+              <React.Fragment key={figure.src}>
+                {figure.about && <Paragraph text={figure.about} />}
+                <a className="case-figure" href={figure.src} target="_blank" rel="noreferrer">
+                  <img
+                    src={figure.src}
+                    alt={figure.alt}
+                    width={figure.size[0]}
+                    height={figure.size[1]}
+                    loading="lazy"
+                  />
+                </a>
+              </React.Fragment>
+            ))}
+          </section>
+          </React.Fragment>
+        ))}
+
+        {project.takeaways && (
+          <section id="takeaways">
+            <h2 className="case-title">Takeaways</h2>
+            <div className="case-notes">
+              {project.takeaways.map((note) => (
+                <div key={note.title}>
+                  <h3>{note.title}</h3>
+                  <p>{note.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <nav className="case-end" aria-label="Next project">
+          <Link to={`/work/${next.id}`}>
+            Next project
+            <strong>{next.title}</strong>
+          </Link>
+        </nav>
+      </main>
+    </div>
+    <SiteFooter />
+    </>
+  );
+}
+
+export default function ProjectPage() {
+  const { id } = useParams<{ id: string }>();
+  const project = ALL_PROJECTS.find((p) => p.id === id);
+
+  useEffect(() => {
+    // "instant" overrides the global smooth scrolling; TypeScript 4.9 lacks the value
+    window.scrollTo({ top: 0, behavior: "instant" as unknown as ScrollBehavior });
+  }, [id]);
+
+  if (!project) return <NotFoundPage />;
+  return <CaseStudy key={project.id} project={project} />;
 }

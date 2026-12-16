@@ -1,0 +1,8 @@
+/* Journal versions */
+.kp-versions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 0; padding: 0; list-style: none; }
+.kp-versions strong { display: block; margin-top: 14px; font-weight: 600; color: var(--case-strong); }
+
+@media (max-width: 700px) {
+  .kp-versions { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+  .kp-versions img { max-width: 180px; }
+}

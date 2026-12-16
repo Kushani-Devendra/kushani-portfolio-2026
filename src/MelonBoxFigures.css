@@ -1,0 +1,13 @@
+.mb-journey { margin: 0; padding: 0; list-style: none; color: var(--case-text); font-size: 14px; line-height: 1.45; }
+.case .mb-journey p { margin: 0; font-size: 14px; line-height: 1.45; color: inherit; }
+.mb-journey strong { font-size: 15px; font-weight: 600; color: var(--case-strong); }
+
+/* Journey */
+.mb-journey { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--case-line); border-radius: 16px; overflow: hidden; background: var(--case-line); gap: 1px; }
+.mb-journey li { display: flex; flex-direction: column; gap: 6px; padding: 20px; background: var(--case-panel); }
+.mb-scene { display: block; width: 136px; height: auto; margin: 0 0 8px -8px; }
+.case .mb-journey .mb-need { margin-top: auto; padding-top: 12px; color: var(--case-strong); }
+.mb-need span { display: block; color: var(--case-muted); font-size: 13px; }
+
+@media (max-width: 860px) { .mb-journey { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .mb-journey { grid-template-columns: 1fr; } }
